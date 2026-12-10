@@ -24,9 +24,12 @@ import {
 } from "@/app/components/ui/dropdown-menu";
 
 import { cn } from "@/app/lib/utils";
+import type { GameData } from "@/app/types";
+import QuickGameRegistration from "./QuickGameRegistration";
 
 interface NavbarProps {
   transparent?: boolean;
+  onGameRegistered?: (game: GameData) => void;
 }
 
 // Helper function to generate deterministic gradient based on name
@@ -51,17 +54,19 @@ const getGradient = (name: string) => {
   return gradients[charCodeSum % gradients.length];
 };
 
-export default function Navbar({ transparent = false }: NavbarProps) {
+export default function Navbar({ transparent = false, onGameRegistered }: NavbarProps) {
   const supabase = createClientComponentClient();
   const router = useRouter();
   const [userName, setUserName] = useState<string>("");
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   useEffect(() => {
     const getUser = async () => {
       const {
         data: { user },
       } = await supabase.auth.getUser();
+      setIsAuthenticated(Boolean(user));
       if (user?.user_metadata?.full_name) {
         const firstName = user.user_metadata.full_name.split(" ")[0];
         setUserName(firstName);
@@ -90,17 +95,23 @@ export default function Navbar({ transparent = false }: NavbarProps) {
           : "bg-white/80 dark:bg-neutral-950/50 backdrop-blur-sm border-b border-neutral-200 dark:border-neutral-800",
       )}
     >
-      <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+      <div className={cn(
+        "absolute top-1/2 -translate-y-1/2",
+        onGameRegistered ? "left-4 sm:left-1/2 sm:-translate-x-1/2" : "left-1/2 -translate-x-1/2",
+      )}>
         <Image
           src="/Neb.png"
           width={180}
           height={40}
           alt="Nebula Logo"
-          className="object-contain invert dark:invert-0"
+          className={cn("object-contain invert dark:invert-0", onGameRegistered && "max-w-24 sm:max-w-none")}
         />
       </div>
-      <div className="flex items-center gap-4 ml-auto">
+      <div className="flex items-center gap-2 sm:gap-4 ml-auto">
         <ModeToggle />
+        {isAuthenticated && onGameRegistered && (
+          <QuickGameRegistration onRegistered={onGameRegistered} />
+        )}
         {transparent ? (
           <Link href="/login">
             <Button

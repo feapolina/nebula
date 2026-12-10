@@ -801,7 +801,11 @@ export default function ProfilePage() {
   return (
     <div className="min-h-screen bg-neutral-950 text-white flex flex-col">
       <Toaster />
-      <Navbar />
+      <Navbar onGameRegistered={(game) => {
+        if (game.status === "playing") setPlaying((previous) => [...previous, game]);
+        if (game.status === "finished") setFinished((previous) => [...previous, game]);
+        if (game.status === "platinated") setPlatinated((previous) => [...previous, game]);
+      }} />
 
       {/* ── Banner ── */}
       <div className="relative mx-auto mt-4 aspect-[16/7] w-[calc(100%-2rem)] max-w-6xl shrink-0 overflow-hidden rounded-lg border border-neutral-800 sm:max-h-[25vw]">

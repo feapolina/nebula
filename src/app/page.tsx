@@ -406,7 +406,15 @@ export default function HomePage() {
       <div id="wrapper" className="min-h-screen">
         <Toaster />
         <div className="min-h-screen bg-[#f5f5f5] dark:bg-neutral-950 transition-colors duration-200 font-display antialiased">
-          <Navbar />
+          <Navbar onGameRegistered={(game) => {
+            if (game.rawg_id) {
+              const rawgId = game.rawg_id;
+              setExistingRawgIds((previous) => new Set([...previous, rawgId]));
+            }
+            if (game.status === "playing") {
+              setSelectedGames((previous) => previous.some(({ id }) => id === game.id) ? previous : [...previous, game]);
+            }
+          }} />
           <div className="container mx-auto px-4 flex flex-col justify-center items-center">
             {/* Old Logo Removed from here */}
 

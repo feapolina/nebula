@@ -5,7 +5,7 @@ const supabase = createClientComponentClient();
 
 export async function saveGameInDatabase(
   game: GameData,
-  status: "playing" | "wishlist",
+  status: "playing" | "wishlist" | "finished" | "platinated",
   platform?: string,
 ) {
   try {
@@ -29,7 +29,7 @@ export async function saveGameInDatabase(
 
     if (error) {
       console.log("Erro do SUPABASE ao adicionar o jogo: ", error);
-      return { success: false, error: error.message };
+      return { success: false, error: error.message, duplicate: error.code === "23505" };
     }
     return { success: true, data };
   } catch (exception) {

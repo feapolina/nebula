@@ -116,3 +116,63 @@ export async function fetchGameScreenshots(gameId: number): Promise<string[]> {
   const json = await res.json();
   return (json.results ?? []).map((s: any) => s.image as string);
 }
+
+type CatalogGame = {
+  id: number;
+  name: string;
+  background_image: string | null;
+};
+
+export async function fetchRegistrationSuggestions(
+  library: GameData[],
+  page: number,
+  signal: AbortSignal,
+) {
+  async function catalog(genre?: number) {
+    const query = new URLSearchParams({
+      key: API_KEY ?? "",
+      exclude_additions: "true",
+      ordering: "-added",
+      page_size: "24",
+      page: String(page),
+    });
+    if (genre) query.set("genres", String(genre));
+    const response = await fetch(`${BASE_URL}?${query}`, { signal });
+    if (!response.ok) throw new Error("Catálogo indisponível");
+    return await response.json() as { results: CatalogGame[]; next: string | null };
+  }
+
+  async function personalized() {
+    const seeds = library
+      .filter((game) => game.rawg_id && game.status !== "wishlist")
+      .sort((a, b) => b.id - a.id)
+      .slice(0, 3);
+    const genres = await Promise.all(seeds.map(async ({ rawg_id }) => {
+      const response = await fetch(`${BASE_URL}/${rawg_id}?key=${API_KEY}`, { signal });
+      if (!response.ok) return [];
+      const game = await response.json() as { genres?: { id: number }[] };
+      return game.genres?.map(({ id }) => id) ?? [];
+    }));
+    const frequency = new Map<number, number>();
+    for (const id of genres.flat()) frequency.set(id, (frequency.get(id) ?? 0) + 1);
+    const favorites = [...frequency].sort((a, b) => b[1] - a[1]).slice(0, 4);
+    if (favorites.length === 0) return [];
+    const [genre] = favorites[(page - 1) % favorites.length];
+    return (await catalog(genre)).results;
+  }
+
+  const [popular, tailored] = await Promise.all([
+    catalog(),
+    personalized().catch(() => []),
+  ]);
+  return {
+    games: [...tailored, ...popular.results]
+      .filter(({ name }) => !/\s[-–—:]\s*.*\bbundle\b/i.test(name))
+      .map(({ id, name, background_image }) => ({
+        id,
+        name,
+        cover_url: background_image ?? "",
+      })),
+    hasMore: Boolean(popular.next),
+  };
+}
