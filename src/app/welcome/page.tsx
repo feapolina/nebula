@@ -124,7 +124,7 @@ export default function WelcomePage() {
                 </p>
                 <div className="flex-1 relative min-h-48 rounded-lg overflow-hidden">
                   <Image
-                    src="https://xnwjumqehhbrsbcupouv.supabase.co/storage/v1/object/public/nebula-images/PlayingNow-Pic.png"
+                    src="/assets/PlayingNow-Pic.png"
                     alt="Acompanhe seus jogos"
                     fill
                     className="object-cover"
@@ -144,7 +144,7 @@ export default function WelcomePage() {
                 </p>
                 <div className="flex-1 relative min-h-48 rounded-lg overflow-hidden">
                   <Image
-                    src="https://xnwjumqehhbrsbcupouv.supabase.co/storage/v1/object/public/nebula-images/ToDoList-Pic.png"
+                    src="/assets/ToDoList-Pic.png"
                     alt="Salve suas tarefas"
                     fill
                     className="object-cover"
@@ -161,7 +161,7 @@ export default function WelcomePage() {
                 </p>
                 <div className="flex-1 relative min-h-48 rounded-lg overflow-hidden">
                   <Image
-                    src="https://xnwjumqehhbrsbcupouv.supabase.co/storage/v1/object/public/nebula-images/Wishlist-Pic.png"
+                    src="/assets/Wishlist-Pic.png"
                     alt="Lista de desejos"
                     fill
                     className="object-cover"

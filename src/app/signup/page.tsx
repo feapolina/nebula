@@ -166,7 +166,7 @@ export default function SignupPage() {
         {/* Logo */}
         <div className="flex justify-center">
           <Image
-            src="https://xnwjumqehhbrsbcupouv.supabase.co/storage/v1/object/public/nebula-images/Neb.png"
+            src="/Neb.png"
             width={200}
             height={50}
             alt="Logo"
