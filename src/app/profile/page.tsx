@@ -646,6 +646,12 @@ export default function ProfilePage() {
     init();
   }, [supabase, router]);
 
+  useEffect(() => {
+    if (!loading && window.location.hash === "#platinados") {
+      document.getElementById("platinados")?.scrollIntoView();
+    }
+  }, [loading]);
+
   const handleLogout = async () => {
     await supabase.auth.signOut();
     router.push("/welcome");
@@ -1028,7 +1034,7 @@ export default function ProfilePage() {
         </section>
 
         {/* ── Platinados ── */}
-        <section className="mb-10">
+        <section id="platinados" className="mb-10">
           <SectionHeader
             icon={Gem}
             title="Platinados"

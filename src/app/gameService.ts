@@ -18,20 +18,20 @@ export async function saveGameInDatabase(
       return { success: false, error: "Usuário não autenticado." };
     }
 
-    const { error } = await supabase.from("games").insert({
+    const { data, error } = await supabase.from("games").insert({
       rawg_id: game.id,
       name: game.name,
       cover_url: game.cover_url,
       status: status,
       platform: platform,
       user_id: user.id,
-    });
+    }).select().single<GameData>();
 
     if (error) {
       console.log("Erro do SUPABASE ao adicionar o jogo: ", error);
       return { success: false, error: error.message };
     }
-    return { success: true };
+    return { success: true, data };
   } catch (exception) {
     console.log(
       "Erro ao tentar adicionar o jogo no banco de dados: ",
@@ -181,7 +181,9 @@ export async function updateGameStatus(
     const { error } = await supabase
       .from("games")
       .update({ status })
-      .eq("id", id);
+      .eq("id", id)
+      .select("id")
+      .single();
     if (error) {
       console.log("Erro do SUPABASE ao atualizar o status do jogo: ", error);
       return { success: false, error: error.message };

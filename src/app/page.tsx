@@ -2,6 +2,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Toaster } from "@/app/components/ui/toaster";
 import { useToast } from "@/app/hooks/use-toast";
 
@@ -56,6 +57,7 @@ import Navbar from "@/app/components/custom_components/Navbar";
 import { coverUrlForDialog } from "@/app/apiService";
 
 export default function HomePage() {
+  const router = useRouter();
   const { toast } = useToast();
   const [selectedGames, setSelectedGames] = useState<GameData[]>([]);
   const [wishlistSelectedGames, setWishlistSelectedGames] = useState<
@@ -171,15 +173,9 @@ export default function HomePage() {
     if (!gameToAdd) return;
 
     const result = await saveGameInDatabase(gameToAdd, "playing", platform);
-    if (result.success) {
-      setSelectedGames((prev) => [
-        ...prev,
-        {
-          ...gameToAdd,
-          cover_url: gameToAdd.cover_url,
-          platform: platform,
-        },
-      ]);
+    if (result.success && result.data) {
+      const savedGame = result.data;
+      setSelectedGames((prev) => [...prev, savedGame]);
       // Keep the rawg_id Set in sync so re-adding is blocked in the same session
       setExistingRawgIds((prev) => new Set([...prev, gameToAdd.id]));
       toast({
@@ -209,14 +205,9 @@ export default function HomePage() {
     }
 
     const result = await saveGameInDatabase(gameFromSearch, "wishlist");
-    if (result.success) {
-      setWishlistSelectedGames((prev) => [
-        ...prev,
-        {
-          ...gameFromSearch,
-          cover_url: gameFromSearch.cover_url,
-        },
-      ]);
+    if (result.success && result.data) {
+      const savedGame = result.data;
+      setWishlistSelectedGames((prev) => [...prev, savedGame]);
       // Keep the rawg_id Set in sync
       setExistingRawgIds((prev) => new Set([...prev, gameFromSearch.id]));
       toast({
@@ -395,6 +386,7 @@ export default function HomePage() {
         title: "Jogo platinado! 💎",
         description: `${currentGame.name} foi marcado como platinado. Muito bem!`,
       });
+      router.push("/profile#platinados");
     } else {
       toast({
         title: "Erro ao platinar jogo",
