@@ -310,7 +310,7 @@ export default function PublicProfilePage() {
       <Navbar />
 
       {/* ── Banner ── */}
-      <div className="relative w-full h-48 shrink-0 overflow-hidden">
+      <div className="relative mx-auto mt-4 aspect-[16/7] w-[calc(100%-2rem)] max-w-6xl shrink-0 overflow-hidden rounded-lg border border-neutral-800 sm:max-h-[25vw]">
         {coverUrl ? (
           <img
             src={coverUrl}
@@ -323,18 +323,17 @@ export default function PublicProfilePage() {
             style={{ background: bannerGradient }}
           />
         )}
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-neutral-950/60" />
       </div>
 
       {/* ── Main content ── */}
       <div className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pb-24">
         {/* ── Profile header card ── */}
-        <div className="relative -mt-16 mb-8 rounded-2xl border border-neutral-800 bg-neutral-900 p-6">
+        <div className="relative mt-4 mb-8 rounded-2xl border border-neutral-800 bg-neutral-900 p-6">
           <div className="flex flex-col sm:flex-row sm:items-center gap-5">
             {/* Avatar */}
-            <div className="relative shrink-0">
+            <div className="relative -mt-22 size-24 shrink-0 self-start sm:-mt-30 sm:size-40 xl:-ml-12">
               <div
-                className="w-24 h-24 rounded-2xl flex items-center justify-center text-white text-3xl font-bold shadow-xl overflow-hidden"
+                className="flex size-full items-center justify-center overflow-hidden rounded-full border border-neutral-400/50 text-3xl font-bold text-white shadow-xl"
                 style={{ background: avatarGradient }}
               >
                 {avatarUrl ? (
