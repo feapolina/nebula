@@ -22,6 +22,7 @@ export default function SearchbarWithList({
   const [searchQuery, setSearchQuery] = useState("");
   const [games, setGames] = useState<GameData[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
 
@@ -47,20 +48,27 @@ export default function SearchbarWithList({
   }, [isOpen]);
 
   useEffect(() => {
-    const searchGames = async () => {
-      if (searchQuery.length > 0) {
-        setIsLoading(true);
-        setIsOpen(true);
-        const results = await searchGamesRAWG(searchQuery);
-        setGames(results);
-        setIsLoading(false);
-      } else {
-        setGames([]);
-        setIsOpen(false);
-      }
-    };
+    const query = searchQuery.trim();
+    setGames([]);
+    setSearchFailed(false);
+    setIsLoading(Boolean(query));
+    if (!query) return;
 
-    searchGames();
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const results = await searchGamesRAWG(query, controller.signal);
+        if (!controller.signal.aborted) setGames(results);
+      } catch {
+        if (!controller.signal.aborted) setSearchFailed(true);
+      } finally {
+        if (!controller.signal.aborted) setIsLoading(false);
+      }
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [searchQuery]);
 
   return (
@@ -71,7 +79,10 @@ export default function SearchbarWithList({
           placeholder=""
           value={searchQuery}
           onFocus={() => setIsOpen(true)}
-          onChange={(e) => setSearchQuery(e.target.value)}
+          onChange={(e) => {
+            setSearchQuery(e.target.value);
+            setIsOpen(true);
+          }}
           className="w-full pl-10 pr-4 py-2 text-sm bg-white dark:bg-neutral-800 border-2 border-gray-300 dark:border-gray-700 dark:text-white rounded-full focus:outline-hidden focus:border-blue-500 dark:focus:border-blue-400 focus:ring-0 transition-colors duration-300"
           aria-label="Search games"
         />
@@ -96,7 +107,7 @@ export default function SearchbarWithList({
           </div>
         )}
       </div>
-      {isOpen && searchQuery && (
+      {isOpen && searchQuery.trim() && (
         <ScrollArea className="h-[300px] w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-neutral-800 shadow-lg">
           <ul className="p-2">
             {isLoading ? (
@@ -107,9 +118,9 @@ export default function SearchbarWithList({
                 <GameSkeleton />
               </li>
             ) : games.length > 0 ? (
-              games.map((game, index) => (
+              games.map((game) => (
                 <li
-                  key={index}
+                  key={game.id}
                   className="flex justify-between space-x-3 px-4 py-2 hover:bg-gray-100 dark:hover:bg-neutral-700 rounded-md cursor-pointer transition-colors duration-200"
                   onClick={() => onAddGame(game)}
                 >
@@ -137,7 +148,9 @@ export default function SearchbarWithList({
               ))
             ) : (
               <li className="px-4 py-2 text-gray-500 dark:text-gray-400">
-                Não foram encontrados resultados para a sua busca.
+                {searchFailed
+                  ? "Não foi possível buscar jogos. Tente novamente."
+                  : "Não foram encontrados resultados para a sua busca."}
               </li>
             )}
           </ul>

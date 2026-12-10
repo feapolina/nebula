@@ -60,12 +60,45 @@ export function coverUrlForDialog(url: string): string {
 const API_KEY = process.env.NEXT_PUBLIC_RAWG_API_KEY;
 const BASE_URL = "https://api.rawg.io/api/games";
 
-export async function searchGamesRAWG(query: string): Promise<GameData[]> {
-  const url = `${BASE_URL}?key=${API_KEY}&search=${query}`;
-  const res = await fetch(url);
+const romanSequels = ["", "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"];
+
+function normalizeGameTitle(title: string) {
+  return title
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/\s+(iii|ii|iv|viii|vii|vi|v|ix|x)(?=$|\s*[:–—-])/g, (_, numeral) =>
+      ` ${romanSequels.indexOf(numeral)}`,
+    )
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+export async function searchGamesRAWG(query: string, signal?: AbortSignal): Promise<GameData[]> {
+  const search = normalizeGameTitle(query);
+  if (!search) return [];
+
+  const url = `${BASE_URL}?key=${API_KEY}&search=${encodeURIComponent(query.trim())}&exclude_additions=true`;
+  const res = await fetch(url, { signal });
+  if (!res.ok) throw new Error(`RAWG search failed (${res.status})`);
   const json = await res.json();
 
-  return json.results.map((game: any) => ({
+  const searchWords = search.split(" ");
+  const ranked = (json.results as { id: number; name: string; background_image: string }[])
+    .filter((game) => !/\s[-–—:]\s*.*\bbundle\b/i.test(game.name))
+    .map((game) => {
+      const title = normalizeGameTitle(game.name);
+      const words = title.split(" ");
+      const rank = title === search ? 0
+        : title.startsWith(`${search} `) ? 1
+        : searchWords.every((word) => words.includes(word)) ? 2
+        : 3;
+      return { game, rank };
+    })
+    .sort((a, b) => a.rank - b.rank);
+
+  const matches = ranked.filter(({ rank }) => rank < 3);
+  return (matches.length ? matches : ranked).map(({ game }) => ({
     id: game.id,
     name: game.name,
     cover_url: game.background_image,

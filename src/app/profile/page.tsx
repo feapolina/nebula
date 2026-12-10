@@ -333,9 +333,9 @@ function CoverPickerDialog({
   const [selectedGame, setSelectedGame] = useState<GameData | null>(null);
   const [screenshots, setScreenshots] = useState<string[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
   const [screenshotsLoading, setScreenshotsLoading] = useState(false);
   const [pickedUrl, setPickedUrl] = useState<string | null>(null);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Reset when dialog closes
   useEffect(() => {
@@ -350,21 +350,27 @@ function CoverPickerDialog({
 
   // Debounced game search
   useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (!query.trim()) {
-      setGameResults([]);
-      return;
-    }
-    debounceRef.current = setTimeout(async () => {
-      setSearchLoading(true);
-      const results = await searchGamesRAWG(query.trim());
-      setGameResults(results.slice(0, 8));
-      setSearchLoading(false);
+    setGameResults([]);
+    setSearchFailed(false);
+    setSearchLoading(open && Boolean(query.trim()));
+    if (!open || !query.trim()) return;
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const results = await searchGamesRAWG(query, controller.signal);
+        if (!controller.signal.aborted) setGameResults(results.slice(0, 8));
+      } catch {
+        if (!controller.signal.aborted) setSearchFailed(true);
+      } finally {
+        if (!controller.signal.aborted) setSearchLoading(false);
+      }
     }, 500);
     return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
+      clearTimeout(timer);
+      controller.abort();
     };
-  }, [query]);
+  }, [open, query]);
 
   const handleSelectGame = async (game: GameData) => {
     setSelectedGame(game);
@@ -456,7 +462,9 @@ function CoverPickerDialog({
               {!searchLoading && query.trim() && gameResults.length === 0 && (
                 <div className="flex flex-col items-center justify-center py-10 text-neutral-500 gap-2">
                   <Search className="h-8 w-8 opacity-40" />
-                  <p className="text-sm">Nenhum jogo encontrado.</p>
+                  <p className="text-sm">
+                    {searchFailed ? "Não foi possível buscar jogos. Tente novamente." : "Nenhum jogo encontrado."}
+                  </p>
                 </div>
               )}
               {!query.trim() && (
