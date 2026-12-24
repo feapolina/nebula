@@ -44,7 +44,6 @@ import {
   saveGameInDatabase,
   deleteGameFromDatabase,
   updateGameStatus,
-  fetchTodoForGameFromDatabase,
 } from "./gameService";
 import {
   DraggableGameCard,
@@ -75,7 +74,7 @@ export default function HomePage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [currentGame, setCurrentGame] = useState<GameData | null>(null);
-  const [taskCount, setTaskCount] = useState(0);
+  const [activeTaskCount, setActiveTaskCount] = useState(0);
   const [activeGame, setActiveGame] = useState<GameData | null>(null);
   const [playingView, setPlayingView] = useState<"grid" | "list">("grid");
   const isListView = playingView === "list";
@@ -105,21 +104,6 @@ export default function HomePage() {
     // Cleanup
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
-
-  // Fetch count when game opens
-  useEffect(() => {
-    if (currentGame) {
-      fetchTodoForGameFromDatabase(currentGame.id).then((result) => {
-        if (result.success && result.data) {
-          setTaskCount(result.data.length);
-        } else {
-          setTaskCount(0);
-        }
-      });
-    } else {
-      setTaskCount(0);
-    }
-  }, [currentGame]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -512,6 +496,7 @@ export default function HomePage() {
                                     : ""
                                 }
                                 onClick={(g) => {
+                                  setActiveTaskCount(0);
                                   setCurrentGame(g);
                                   setIsModalOpen(true);
                                 }}
@@ -601,7 +586,7 @@ export default function HomePage() {
               <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/50 to-transparent" />
 
               {/* Content Overlay */}
-              <div className="absolute bottom-0 left-0 right-0 p-6 flex flex-row items-end justify-between z-10">
+              <div className="absolute bottom-0 left-0 right-0 p-6 flex flex-row items-end justify-between gap-3 z-10">
                 <div className="space-y-1">
                   <Label className="text-white/60 text-xs font-medium uppercase tracking-wider">
                     Gerenciando
@@ -612,14 +597,14 @@ export default function HomePage() {
                 </div>
 
                 {/* Count Up Component */}
-                <div className="flex flex-col items-end space-y-1">
+                <div className="flex shrink-0 flex-col items-end space-y-1">
                   <span className="text-xs font-medium text-white/50 uppercase tracking-wider">
-                    Tarefas
+                    Tarefas ativas
                   </span>
                   <div className="text-4xl font-bold text-white tracking-tighter drop-shadow-lg leading-none">
                     <CountUp
                       from={0}
-                      to={taskCount}
+                      to={activeTaskCount}
                       separator=","
                       direction="up"
                       duration={1}
@@ -632,7 +617,9 @@ export default function HomePage() {
 
             <div className="flex-1 overflow-y-auto p-6">
               <ToDoList
+                key={currentGame?.id}
                 gameId={currentGame?.id}
+                onActiveTaskCountChange={setActiveTaskCount}
                 onMarkFinished={currentGame ? handleMarkFinished : undefined}
                 onMarkPlatinated={currentGame ? handleMarkPlatinated : undefined}
               />

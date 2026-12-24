@@ -29,17 +29,28 @@ interface Task {
 
 interface ToDoListProps {
   gameId: number | undefined;
+  onActiveTaskCountChange?: (count: number) => void;
   onMarkFinished?: () => void;
   onMarkPlatinated?: () => void;
 }
 
-export default function ToDoList({ gameId, onMarkFinished, onMarkPlatinated }: ToDoListProps) {
+export default function ToDoList({
+  gameId,
+  onActiveTaskCountChange,
+  onMarkFinished,
+  onMarkPlatinated,
+}: ToDoListProps) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [newTask, setNewTask] = useState<string>("");
   const [isCompletedOpen, setIsCompletedOpen] = useState(false);
 
   const activeTasks = tasks.filter((t) => !t.isCompleted);
   const completedTasks = tasks.filter((t) => t.isCompleted);
+  const activeTaskCount = activeTasks.length;
+
+  useEffect(() => {
+    onActiveTaskCountChange?.(activeTaskCount);
+  }, [activeTaskCount, onActiveTaskCountChange]);
 
   useEffect(() => {
     if (!gameId) return;
