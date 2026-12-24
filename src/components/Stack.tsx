@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import type {
   CSSProperties,
   KeyboardEvent as ReactKeyboardEvent,
   PointerEvent as ReactPointerEvent,
-  ReactNode
+  ReactNode,
+  Ref
 } from 'react';
 import { animate, motion, motionValue, useReducedMotion } from 'motion/react';
 import type { MotionValue, ValueAnimationTransition } from 'motion/react';
@@ -31,7 +32,12 @@ interface PlaceAllOptions {
   kind?: SpringKind;
 }
 
+export interface StackHandle {
+  dismissTop: (direction: Vector) => Promise<void>;
+}
+
 export interface StackProps {
+  ref?: Ref<StackHandle>;
   cards?: ReactNode[];
   layout?: Layout;
   visible?: number;
@@ -185,6 +191,7 @@ const releaseVelocity = (samples: Sample[], time: number): Vector => {
 };
 
 export default function Stack({
+  ref,
   cards,
   layout = 'fan',
   visible = 4,
@@ -571,6 +578,27 @@ export default function Stack({
     window.addEventListener('pointerup', listenersRef.current!.up);
     window.addEventListener('pointercancel', listenersRef.current!.up);
   };
+
+  useImperativeHandle(ref, () => ({
+    async dismissTop([dx, dy]) {
+      const top = orderRef.current[0];
+      if (top === undefined) return;
+      const values = valuesFor(top);
+      const bounds = rootRef.current?.getBoundingClientRect();
+      const transition = { duration: reduceMotion ? 0.12 : 0.32, ease: 'easeIn' } as const;
+      const fade = animate(values.opacity, 0, transition);
+      if (reduceMotion) {
+        await fade;
+        return;
+      }
+      await Promise.all([
+        fade,
+        animate(values.x, values.x.get() + dx * (bounds?.width ?? 240), transition),
+        animate(values.y, values.y.get() + dy * (bounds?.height ?? 320), transition),
+        animate(values.rotate, values.rotate.get() + dx * 12, transition)
+      ]);
+    }
+  }));
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget) return;

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Gamepad2, Loader2, Plus } from "lucide-react";
-import Stack from "@/components/Stack";
+import Stack, { type StackHandle } from "@/components/Stack";
 import { fetchRegistrationSuggestions } from "@/app/apiService";
 import { fetchGamesListFromDatabase, saveGameInDatabase } from "@/app/gameService";
 import { registrationDirection } from "@/app/quick-game-registration";
@@ -19,6 +19,12 @@ const actions = {
 } as const;
 
 type Direction = keyof typeof actions;
+const exitDirections: Record<Direction, [number, number]> = {
+  up: [0, -1],
+  right: [1, 0],
+  down: [0, 1],
+  left: [-1, 0],
+};
 type RegistrationProps = { onRegistered: (game: GameData) => void };
 const suggestionPageKey = "nebula:registration-suggestion-page";
 
@@ -49,6 +55,7 @@ function RegistrationDeck({ onRegistered }: RegistrationProps) {
   const [retry, setRetry] = useState(0);
   const seen = useRef(new Set<number>());
   const pendingSave = useRef(false);
+  const stackRef = useRef<StackHandle>(null);
   const activeGame = games[0];
   const hintedAction = hint ? actions[hint] : null;
   const HintIcon = hintedAction?.icon;
@@ -95,24 +102,27 @@ function RegistrationDeck({ onRegistered }: RegistrationProps) {
     setFeedback("");
     const { status, label } = actions[direction];
 
-    if (status) {
-      pendingSave.current = true;
-      setSaving(true);
-      const result = await saveGameInDatabase(activeGame, status);
+    pendingSave.current = true;
+    setSaving(true);
+    try {
+      if (status) {
+        const result = await saveGameInDatabase(activeGame, status);
+        if (result.success && result.data) {
+          onRegistered(result.data);
+          setFeedback(`${activeGame.name} registrado em ${label}.`);
+        } else if (result.duplicate) {
+          setFeedback(`${activeGame.name} já está na sua biblioteca.`);
+        } else {
+          setFeedback("Não foi possível registrar. Tente a mesma ação novamente ou pule o jogo.");
+          return;
+        }
+      }
+      await stackRef.current?.dismissTop(exitDirections[direction]);
+      setGames((current) => current.slice(1));
+    } finally {
       pendingSave.current = false;
       setSaving(false);
-      if (result.success && result.data) {
-        onRegistered(result.data);
-        setFeedback(`${activeGame.name} registrado em ${label}.`);
-      } else if (result.duplicate) {
-        setFeedback(`${activeGame.name} já está na sua biblioteca.`);
-      } else {
-        setFeedback("Não foi possível registrar. Tente a mesma ação novamente ou pule o jogo.");
-        return;
-      }
     }
-
-    setGames((current) => current.slice(1));
   }
 
   function handleArrowKey(event: KeyboardEvent<HTMLDivElement>) {
@@ -124,7 +134,7 @@ function RegistrationDeck({ onRegistered }: RegistrationProps) {
   }
 
   return (
-    <DialogContent onKeyDown={handleArrowKey} className="max-h-[100dvh] w-full max-w-3xl gap-4 overflow-y-auto border-0 bg-transparent px-4 py-5 text-center text-white shadow-none sm:py-7 dark:bg-transparent">
+    <DialogContent onKeyDown={handleArrowKey} className="max-h-[100dvh] w-full max-w-3xl gap-4 overflow-y-auto border-0 bg-transparent px-4 py-5 text-center text-white shadow-none focus:outline-none sm:py-7 dark:bg-transparent">
       <header className="px-8">
         <DialogTitle className="text-2xl sm:text-3xl">Registrar jogos</DialogTitle>
         <DialogDescription className="mt-2 text-zinc-300 dark:text-zinc-300">Arraste o cartão, use as setas do teclado ou escolha uma ação abaixo.</DialogDescription>
@@ -148,6 +158,8 @@ function RegistrationDeck({ onRegistered }: RegistrationProps) {
         <>
           <div className="relative mx-auto aspect-[2/3] w-[min(19rem,38dvh,65vw)]" aria-busy={saving}>
             <Stack
+              ref={stackRef}
+              className={saving ? "pointer-events-none" : undefined}
               key={activeGame.id}
               layout="pile"
               visible={3}
