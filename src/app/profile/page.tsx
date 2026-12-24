@@ -173,6 +173,7 @@ function MiniGameCard({
         className="absolute inset-0 w-full h-full object-cover"
       />
       <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-1/3 bg-linear-to-b from-black/75 via-black/30 to-transparent" />
 
       {game.platform && (
         <span
