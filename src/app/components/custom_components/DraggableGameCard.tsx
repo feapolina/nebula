@@ -1,6 +1,7 @@
 import React, { forwardRef } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { motion } from "motion/react";
 import { GameData } from "../../types";
 import {
   AlertDialog,
@@ -21,6 +22,7 @@ import { optimizeCoverUrl } from "@/app/apiService";
 interface GameCardProps {
   game: GameData;
   variant: "playing" | "wishlist";
+  listView?: boolean;
   onRemove?: (id: number) => void;
   onClick?: (game: GameData) => void;
   style?: React.CSSProperties;
@@ -34,16 +36,16 @@ interface GameCardProps {
 const getPlatformColor = (platform: string = "") => {
   const p = platform.toLowerCase();
   if (p.includes("pc"))
-    return "bg-blue-500 hover:bg-blue-600 text-white border-none";
+    return "border-blue-500/30 bg-blue-500/15 text-blue-300";
   if (p.includes("playstation"))
-    return "bg-indigo-600 hover:bg-indigo-700 text-white border-none";
+    return "border-indigo-500/30 bg-indigo-500/15 text-indigo-300";
   if (p.includes("xbox"))
-    return "bg-green-600 hover:bg-green-700 text-white border-none";
+    return "border-green-500/30 bg-green-500/15 text-green-300";
   if (p.includes("switch"))
-    return "bg-red-600 hover:bg-red-700 text-white border-none";
+    return "border-red-500/30 bg-red-500/15 text-red-300";
   if (p.includes("mobile"))
-    return "bg-pink-600 hover:bg-pink-700 text-white border-none";
-  return "bg-neutral-600 hover:bg-neutral-700 text-white border-none";
+    return "border-pink-500/30 bg-pink-500/15 text-pink-300";
+  return "border-neutral-500/30 bg-neutral-500/15 text-neutral-300";
 };
 
 // Visual Component (Pure UI)
@@ -52,6 +54,7 @@ export const GameCard = forwardRef<HTMLDivElement, GameCardProps>(
     {
       game,
       variant,
+      listView = false,
       onRemove,
       onClick,
       style,
@@ -71,7 +74,7 @@ export const GameCard = forwardRef<HTMLDivElement, GameCardProps>(
 
     const overlayClasses = isOverlay
       ? "scale-105 shadow-2xl ring-2 ring-violet-500/50 rotate-2 cursor-grabbing z-50"
-      : "hover:scale-105 cursor-grab active:cursor-grabbing";
+      : cn(!listView && "hover:scale-105", "cursor-grab active:cursor-grabbing");
 
     const draggingClasses = isDragging ? "opacity-30 grayscale" : "opacity-100";
 
@@ -80,6 +83,15 @@ export const GameCard = forwardRef<HTMLDivElement, GameCardProps>(
     };
 
     if (variant === "playing") {
+      const platformBadge = (
+        <Badge className={cn(
+          "h-5 w-20 rounded-full text-[10px] font-semibold backdrop-blur-sm",
+          getPlatformColor(game.platform || "PC"),
+        )}>
+          <span className="min-w-0 truncate">{game.platform || "PC"}</span>
+        </Badge>
+      );
+
       return (
         <div
           ref={ref}
@@ -89,37 +101,68 @@ export const GameCard = forwardRef<HTMLDivElement, GameCardProps>(
           }}
           className={cn(
             baseClasses,
-            "w-full h-fit p-[1.5px] rounded-[20px] overflow-hidden",
+            "w-full h-fit p-[1.5px] overflow-hidden",
+            listView ? "rounded-[14px]" : "rounded-[20px]",
             overlayClasses,
             draggingClasses,
             className,
           )}
           {...props}
         >
-          <div className="relative w-full h-full bg-neutral-900 rounded-[18px] overflow-hidden flex flex-col">
+          <div className={cn(
+            "relative flex h-full w-full overflow-hidden bg-neutral-900",
+            listView ? "items-center rounded-[13px]" : "flex-col rounded-[18px]",
+          )}>
             <div
               onClick={() => onClick?.(game)}
-              className="w-full h-full p-4 flex flex-col gap-3 group/content"
+              className={cn(
+                "group/content flex h-full w-full min-w-0",
+                listView
+                  ? "items-center gap-3 px-2 py-2 sm:gap-5 sm:px-4"
+                  : "flex-col gap-3 p-4",
+              )}
             >
-              <div className="relative w-full aspect-[4/3] overflow-hidden rounded-[14px]">
+              <motion.div
+                layout={!isOverlay}
+                layoutDependency={listView}
+                className={cn(
+                  "relative overflow-hidden",
+                  listView
+                    ? "h-12 w-16 shrink-0 rounded-lg sm:h-14 sm:w-36"
+                    : "aspect-[4/3] w-full rounded-[14px]",
+                )}
+              >
                 <img
                   src={optimizeCoverUrl(game.cover_url)}
                   alt={game.name}
                   loading="lazy"
                   className="w-full h-full object-cover transition-transform duration-500 group-hover/content:scale-110 pointer-events-none"
                 />
-                <div className="absolute inset-0 bg-linear-to-b from-transparent to-black/60 pointer-events-none" />
-              </div>
+                {!listView && (
+                  <>
+                    <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-linear-to-b from-black/70 via-transparent to-black/60" />
+                    <div className="pointer-events-none absolute top-2 left-2">
+                      {platformBadge}
+                    </div>
+                  </>
+                )}
+              </motion.div>
 
-              <div className="space-y-2 pointer-events-none">
-                <h3 className="text-white font-bold text-lg leading-tight line-clamp-1 pointer-events-none">
+              <div className={cn(
+                "pointer-events-none min-w-0",
+                listView && "flex flex-1 flex-wrap items-center gap-x-3 gap-y-1 sm:flex-nowrap",
+              )}>
+                <h3 className={cn(
+                  "line-clamp-1 font-bold leading-tight text-white",
+                  listView ? "w-full text-sm sm:flex-1 sm:text-lg" : "text-lg",
+                )}>
                   {game.name}
                 </h3>
-                <div className="flex justify-between items-center w-full">
-                  <Badge className={getPlatformColor(game.platform)}>
-                    {game.platform || "PC"}
-                  </Badge>
-                </div>
+                {listView && (
+                  <div className="flex items-center sm:w-32 sm:shrink-0 sm:justify-center">
+                    {platformBadge}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -127,7 +170,13 @@ export const GameCard = forwardRef<HTMLDivElement, GameCardProps>(
               <AlertDialog>
                 <AlertDialogTrigger asChild>
                   <button
-                    className="absolute top-3 right-3 text-white/70 bg-black/40 hover:bg-black/80 p-1.5 rounded-full backdrop-blur-sm transition-all hover:text-red-400 cursor-pointer"
+                    aria-label={`Excluir ${game.name}`}
+                    className={cn(
+                      "cursor-pointer rounded-full text-white/70 transition-colors hover:text-red-400",
+                      listView
+                        ? "mr-1 grid size-10 shrink-0 place-items-center hover:bg-white/10 sm:mr-3"
+                        : "absolute right-3 top-3 bg-black/40 p-1.5 backdrop-blur-sm hover:bg-black/80",
+                    )}
                     onPointerDown={handleDelete}
                     onClick={handleDelete}
                   >

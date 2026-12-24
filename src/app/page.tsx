@@ -2,6 +2,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { LayoutGrid, List } from "lucide-react";
+import { motion, MotionConfig } from "motion/react";
 import { useRouter } from "next/navigation";
 import { Toaster } from "@/app/components/ui/toaster";
 import { useToast } from "@/app/hooks/use-toast";
@@ -34,6 +36,7 @@ import {
   SortableContext,
   sortableKeyboardCoordinates,
   rectSortingStrategy,
+  verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { GameData } from "./types";
 import {
@@ -55,6 +58,12 @@ import DroppableContainer from "@/app/components/custom_components/DroppableCont
 import EmptyListMessage from "@/app/components/custom_components/EmptyListMessage";
 import Navbar from "@/app/components/custom_components/Navbar";
 import { coverUrlForDialog } from "@/app/apiService";
+import { cn } from "@/app/lib/utils";
+
+const playingViews = [
+  { value: "grid", label: "Grade", Icon: LayoutGrid },
+  { value: "list", label: "Lista", Icon: List },
+] as const;
 
 export default function HomePage() {
   const router = useRouter();
@@ -68,6 +77,8 @@ export default function HomePage() {
   const [currentGame, setCurrentGame] = useState<GameData | null>(null);
   const [taskCount, setTaskCount] = useState(0);
   const [activeGame, setActiveGame] = useState<GameData | null>(null);
+  const [playingView, setPlayingView] = useState<"grid" | "list">("grid");
+  const isListView = playingView === "list";
 
   // New State for Platform Selection
   const [gameToAdd, setGameToAdd] = useState<GameData | null>(null);
@@ -402,6 +413,7 @@ export default function HomePage() {
       collisionDetection={closestCenter}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
+      onDragCancel={() => setActiveGame(null)}
     >
       <div id="wrapper" className="min-h-screen">
         <Toaster />
@@ -425,11 +437,37 @@ export default function HomePage() {
 
             <div className="w-full h-full mt-10 mb-20">
               {/* Jogando Agora */}
-              <div className="flex gap-3 justify-center ">
-                <div className="w-2 h-10 bg-violet-700"></div>
-                <h2 className="font-bold text-4xl w-full h-full mb-5 text-neutral-800 dark:text-gray-100">
+              <div className="mb-5 flex items-center justify-between gap-3">
+                <h2 className="border-l-8 border-violet-700 pl-3 text-2xl font-bold text-neutral-800 sm:text-4xl dark:text-gray-100">
                   Jogando Agora
                 </h2>
+                <div
+                  role="group"
+                  aria-label="Visualização de Jogando Agora"
+                  className="relative isolate inline-flex shrink-0 rounded-xl border border-neutral-300 bg-neutral-100 p-0.5 dark:border-neutral-700 dark:bg-neutral-900"
+                >
+                  {playingViews.map(({ value, label, Icon }) => (
+                    <button
+                      key={value}
+                      type="button"
+                      title={label}
+                      aria-label={label}
+                      aria-pressed={playingView === value}
+                      disabled={activeGame !== null}
+                      onClick={() => setPlayingView(value)}
+                      className="z-10 grid h-9 w-10 cursor-pointer place-items-center rounded-lg text-neutral-700 hover:text-neutral-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 aria-pressed:text-white dark:text-neutral-300 dark:hover:text-white"
+                    >
+                      <Icon size={18} aria-hidden="true" />
+                    </button>
+                  ))}
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "absolute inset-y-0.5 left-0.5 w-10 rounded-lg bg-violet-700 transition-transform duration-300 ease-out motion-reduce:transition-none",
+                      isListView && "translate-x-full",
+                    )}
+                  />
+                </div>
               </div>
 
               {isLoading ? (
@@ -438,31 +476,50 @@ export default function HomePage() {
                 <DroppableContainer id="playing-list">
                   <SortableContext
                     items={selectedGames.map((g) => g.id)}
-                    strategy={rectSortingStrategy}
+                    strategy={isListView ? verticalListSortingStrategy : rectSortingStrategy}
                   >
                     {selectedGames.length === 0 ? (
                       <EmptyListMessage />
                     ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 place-items-center gap-6  ">
-                        {selectedGames.map((game) => (
-                          <DraggableGameCard
-                            key={game.id}
-                            game={game}
-                            variant="playing"
-                            disabled={isMobile}
-                            onRemove={handleRemoveGame}
-                            className={
-                              deletingGames.includes(game.id)
-                                ? "opacity-0 scale-90 pointer-events-none"
-                                : ""
-                            }
-                            onClick={(g) => {
-                              setCurrentGame(g);
-                              setIsModalOpen(true);
-                            }}
-                          />
-                        ))}
-                      </div>
+                      <MotionConfig
+                        reducedMotion="user"
+                        transition={{ layout: { type: "spring", duration: 0.42, bounce: 0 } }}
+                      >
+                        <div
+                          className={cn(
+                            "grid items-start",
+                            isListView
+                              ? "grid-cols-1 gap-2"
+                              : "grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5",
+                          )}
+                        >
+                          {selectedGames.map((game) => (
+                            <motion.div
+                              key={game.id}
+                              layout="position"
+                              layoutDependency={playingView}
+                              className="min-w-0"
+                            >
+                              <DraggableGameCard
+                                game={game}
+                                variant="playing"
+                                listView={isListView}
+                                disabled={isMobile}
+                                onRemove={handleRemoveGame}
+                                className={
+                                  deletingGames.includes(game.id)
+                                    ? "opacity-0 scale-90 pointer-events-none"
+                                    : ""
+                                }
+                                onClick={(g) => {
+                                  setCurrentGame(g);
+                                  setIsModalOpen(true);
+                                }}
+                              />
+                            </motion.div>
+                          ))}
+                        </div>
+                      </MotionConfig>
                     )}
                   </SortableContext>
                 </DroppableContainer>
@@ -517,6 +574,7 @@ export default function HomePage() {
             <GameCard
               game={activeGame}
               variant={activeGame.status as "playing" | "wishlist"}
+              listView={isListView && activeGame.status === "playing"}
               isOverlay
             />
           ) : null}
