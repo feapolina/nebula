@@ -6,6 +6,10 @@ import { LayoutGrid, List } from "lucide-react";
 import { motion, MotionConfig } from "motion/react";
 import { useRouter } from "next/navigation";
 import { Toaster } from "@/app/components/ui/toaster";
+import {
+  AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/app/components/ui/alert-dialog";
 import { useToast } from "@/app/hooks/use-toast";
 
 import {
@@ -44,6 +48,7 @@ import {
   saveGameInDatabase,
   deleteGameFromDatabase,
   updateGameStatus,
+  setPlayingAfterFinish,
 } from "./gameService";
 import {
   DraggableGameCard,
@@ -76,6 +81,8 @@ export default function HomePage() {
   const [currentGame, setCurrentGame] = useState<GameData | null>(null);
   const [activeTaskCount, setActiveTaskCount] = useState(0);
   const [activeGame, setActiveGame] = useState<GameData | null>(null);
+  const [finishedGameToResume, setFinishedGameToResume] = useState<GameData | null>(null);
+  const [isResuming, setIsResuming] = useState(false);
   const [playingView, setPlayingView] = useState<"grid" | "list">("grid");
   const isListView = playingView === "list";
 
@@ -125,13 +132,13 @@ export default function HomePage() {
         const result = await fetchGamesListFromDatabase();
         if (result.success) {
           const games = result.data ?? [];
-          setSelectedGames(games.filter((game) => game.status === "playing"));
+          setSelectedGames(games.filter((game) => game.status === "playing" || game.playing_after_finish));
           setWishlistSelectedGames(
             games.filter((game) => game.status === "wishlist"),
           );
           // Build a Set of ALL rawg_ids the user already owns (any status)
           setExistingRawgIds(
-            new Set(games.map((g) => (g as any).rawg_id as number).filter(Boolean))
+            new Set(games.flatMap((game) => game.rawg_id ? [game.rawg_id as number] : []))
           );
         } else {
           console.error("Erro ao buscar jogos: ", result.error);
@@ -151,8 +158,19 @@ export default function HomePage() {
   }, [toast]);
 
   const handleAddGame = async (gameFromSearch: GameData) => {
-    // Duplicate guard: game.id from RAWG search = rawg_id in DB
-    if (existingRawgIds.has(gameFromSearch.id)) {
+    const library = await fetchGamesListFromDatabase();
+    if (!library.success) {
+      toast({ title: "Não foi possível consultar sua biblioteca", variant: "destructive" });
+      return;
+    }
+    const existingGame: GameData | undefined = library.data?.find(
+      (game) => game.rawg_id === gameFromSearch.id,
+    );
+    if (existingGame?.status === "finished" && !existingGame.playing_after_finish) {
+      setFinishedGameToResume(existingGame);
+      return;
+    }
+    if (existingGame) {
       toast({
         title: "Jogo já adicionado",
         description: `${gameFromSearch.name} já está na sua biblioteca.`,
@@ -162,6 +180,24 @@ export default function HomePage() {
     }
     setGameToAdd(gameFromSearch);
     setIsPlatformDialogOpen(true);
+  };
+
+  const handleResumeFinishedGame = async () => {
+    if (!finishedGameToResume || isResuming) return;
+    setIsResuming(true);
+    try {
+      const { data, error } = await setPlayingAfterFinish(finishedGameToResume.id, true);
+      if (error || !data) throw error ?? new Error("Jogo indisponível");
+      setSelectedGames((games) => games.some((game) => game.id === data.id)
+        ? games.map((game) => game.id === data.id ? data : game)
+        : [...games, data]);
+      setFinishedGameToResume(null);
+      toast({ title: "Jogo de volta em Jogando Agora" });
+    } catch {
+      toast({ title: "Não foi possível voltar a jogar", variant: "destructive" });
+    } finally {
+      setIsResuming(false);
+    }
   };
 
   const handleConfirmAddGame = async (platform: string) => {
@@ -228,8 +264,11 @@ export default function HomePage() {
 
     // 2. Wait for animation
     setTimeout(async () => {
-      const result = await deleteGameFromDatabase(id);
-      if (result.success) {
+      const removed = gameToRemove?.playing_after_finish
+        ? !(await setPlayingAfterFinish(id, false)).error
+        : (await deleteGameFromDatabase(id)).success;
+      if (removed) {
+        setDeletingGames((prev) => prev.filter((gameId) => gameId !== id));
         setSelectedGames((prev) => prev.filter((game) => game.id !== id));
         toast({
           title: "Jogo removido!",
@@ -352,7 +391,7 @@ export default function HomePage() {
 
   const handleMarkFinished = async () => {
     if (!currentGame) return;
-    const result = await updateGameStatus(currentGame.id, "finished");
+    const result = await updateGameStatus(currentGame.id, "finished", currentGame.playing_after_finish);
     if (result.success) {
       setSelectedGames((prev) => prev.filter((g) => g.id !== currentGame.id));
       setIsModalOpen(false);
@@ -372,7 +411,7 @@ export default function HomePage() {
 
   const handleMarkPlatinated = async () => {
     if (!currentGame) return;
-    const result = await updateGameStatus(currentGame.id, "platinated");
+    const result = await updateGameStatus(currentGame.id, "platinated", currentGame.playing_after_finish);
     if (result.success) {
       setSelectedGames((prev) => prev.filter((g) => g.id !== currentGame.id));
       setIsModalOpen(false);
@@ -488,7 +527,7 @@ export default function HomePage() {
                                 game={game}
                                 variant="playing"
                                 listView={isListView}
-                                disabled={isMobile}
+                                disabled={isMobile || game.playing_after_finish}
                                 onRemove={handleRemoveGame}
                                 className={
                                   deletingGames.includes(game.id)
@@ -553,6 +592,26 @@ export default function HomePage() {
             </div>
           </div>
         </div>
+
+        <AlertDialog
+          open={finishedGameToResume !== null}
+          onOpenChange={(open) => { if (!open && !isResuming) setFinishedGameToResume(null); }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Você ainda está jogando {finishedGameToResume?.name}?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Você já registrou este jogo como finalizado. Ele pode voltar para Jogando Agora e continuar como finalizado no seu perfil, com a badge Pós-créditos.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={isResuming}>Cancelar</AlertDialogCancel>
+              <Button disabled={isResuming} onClick={handleResumeFinishedGame}>
+                {isResuming ? "Salvando…" : "Continuar jogando"}
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         <DragOverlay>
           {activeGame ? (

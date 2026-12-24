@@ -170,7 +170,7 @@ export const GameCard = forwardRef<HTMLDivElement, GameCardProps>(
               <AlertDialog>
                 <AlertDialogTrigger asChild>
                   <button
-                    aria-label={`Excluir ${game.name}`}
+                    aria-label={game.playing_after_finish ? `Tirar ${game.name} de Jogando Agora` : `Excluir ${game.name}`}
                     className={cn(
                       "cursor-pointer rounded-full text-white/70 transition-colors hover:text-red-400",
                       listView
@@ -186,10 +186,14 @@ export const GameCard = forwardRef<HTMLDivElement, GameCardProps>(
                 <AlertDialogContent>
                   <AlertDialogHeader>
                     <AlertDialogTitle>
-                      Tem certeza que deseja excluir esse jogo?
+                      {game.playing_after_finish
+                        ? "Tirar este jogo de Jogando Agora?"
+                        : "Tem certeza que deseja excluir esse jogo?"}
                     </AlertDialogTitle>
                     <AlertDialogDescription>
-                      Essa ação não pode ser desfeita.
+                      {game.playing_after_finish
+                        ? "O jogo continuará como finalizado no seu perfil."
+                        : "Essa ação não pode ser desfeita."}
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
@@ -202,7 +206,7 @@ export const GameCard = forwardRef<HTMLDivElement, GameCardProps>(
                         onRemove(game.id);
                       }}
                     >
-                      Deletar
+                      {game.playing_after_finish ? "Tirar da lista" : "Deletar"}
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>

@@ -176,11 +176,12 @@ export async function deleteTodoFromDatabase(todoId: number) {
 export async function updateGameStatus(
   id: number,
   status: "playing" | "wishlist" | "finished" | "platinated",
+  wasPlayingAfterFinish = false,
 ) {
   try {
     const { error } = await supabase
       .from("games")
-      .update({ status })
+      .update(wasPlayingAfterFinish ? { status, playing_after_finish: false } : { status })
       .eq("id", id)
       .select("id")
       .single();
@@ -196,6 +197,17 @@ export async function updateGameStatus(
     );
     return { success: false, error: "Ocorreu uma exceção." };
   }
+}
+
+export async function setPlayingAfterFinish(id: number, playing: boolean) {
+  const { data, error } = await supabase
+    .from("games")
+    .update({ playing_after_finish: playing })
+    .eq("id", id)
+    .eq("status", "finished")
+    .select()
+    .single<GameData>();
+  return { data, error };
 }
 
 export async function fetchUserGames(userId: string) {

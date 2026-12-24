@@ -1,5 +1,7 @@
 "use client";
 
+import PostCreditsBadge from "@/app/components/custom_components/PostCreditsBadge";
+
 import { useState, useEffect, useRef } from "react";
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs";
 import { useRouter } from "next/navigation";
@@ -189,6 +191,7 @@ function MiniGameCard({
       )}
 
       {badge && <div className="absolute top-2 right-2">{badge}</div>}
+      {game.playing_after_finish && <PostCreditsBadge />}
 
       {/* Hover action buttons — stack vertically at bottom-right */}
       <div className="absolute bottom-10 right-2 flex flex-col gap-1 items-end">
@@ -677,9 +680,9 @@ export default function ProfilePage() {
 
     reactivatingGames.current.add(gameKey);
     setFinished((prev) => prev.filter((g) => g.id !== game.id));
-    setPlaying((prev) => [...prev, { ...game, status: "playing" }]);
+    setPlaying((prev) => [...prev, { ...game, status: "playing", playing_after_finish: false }]);
 
-    const result = await updateGameStatus(game.id, "playing");
+    const result = await updateGameStatus(game.id, "playing", game.playing_after_finish);
     reactivatingGames.current.delete(gameKey);
     if (result.success) {
       toast({
@@ -700,9 +703,9 @@ export default function ProfilePage() {
   const handlePlatinateGame = async (game: GameData) => {
     // finished -> platinated
     setFinished((prev) => prev.filter((g) => g.id !== game.id));
-    setPlatinated((prev) => [...prev, { ...game, status: "platinated" }]);
+    setPlatinated((prev) => [...prev, { ...game, status: "platinated", playing_after_finish: false }]);
 
-    const result = await updateGameStatus(game.id, "platinated");
+    const result = await updateGameStatus(game.id, "platinated", game.playing_after_finish);
     if (result.success) {
       toast({
         title: "Jogo platinado! 💎",

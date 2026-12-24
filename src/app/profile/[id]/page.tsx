@@ -1,5 +1,7 @@
 "use client";
 
+import PostCreditsBadge from "@/app/components/custom_components/PostCreditsBadge";
+
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -145,6 +147,8 @@ function MiniGameCard({ game }: { game: GameData }) {
           {game.platform}
         </span>
       )}
+
+      {game.playing_after_finish && <PostCreditsBadge />}
 
       <p className="absolute bottom-3 left-3 right-3 text-white font-semibold text-sm leading-tight line-clamp-2 drop-shadow-lg">
         {game.name}

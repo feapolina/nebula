@@ -5,4 +5,5 @@ export type GameData = {
   cover_url: string;
   status?: string;
   platform?: string;
+  playing_after_finish?: boolean;
 };
